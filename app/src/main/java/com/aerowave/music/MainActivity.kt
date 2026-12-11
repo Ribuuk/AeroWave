@@ -4,8 +4,6 @@ package com.aerowave.music
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
-import androidx.compose.foundation.Image
-import androidx.compose.ui.graphics.asImageBitmap
 import android.content.Context
 import android.net.Uri
 import android.os.Bundle
@@ -14,6 +12,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -26,6 +25,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -47,6 +48,29 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent { AeroWaveApp() }
+    }
+}
+
+private fun readArtwork(context: Context, uri: Uri): Bitmap? {
+    val retriever = MediaMetadataRetriever()
+
+    return try {
+        retriever.setDataSource(context, uri)
+        val picture = retriever.embeddedPicture
+
+        if (picture != null) {
+            BitmapFactory.decodeByteArray(
+                picture,
+                0,
+                picture.size
+            )
+        } else {
+            null
+        }
+    } catch (_: Exception) {
+        null
+    } finally {
+        retriever.release()
     }
 }
 
@@ -101,12 +125,17 @@ private fun scanFolder(context: Context, treeUri: Uri): List<Song> {
                     val id = cursor.getString(idColumn)
                     val name = cursor.getString(nameColumn) ?: continue
                     val mime = cursor.getString(mimeColumn) ?: ""
-                    val size = if (sizeColumn >= 0 &&
-                        !cursor.isNull(sizeColumn)
-                    ) cursor.getLong(sizeColumn) else -1L
 
-                    if (mime ==
-                        DocumentsContract.Document.MIME_TYPE_DIR
+                    val size = if (
+                        sizeColumn >= 0 && !cursor.isNull(sizeColumn)
+                    ) {
+                        cursor.getLong(sizeColumn)
+                    } else {
+                        -1L
+                    }
+
+                    if (
+                        mime == DocumentsContract.Document.MIME_TYPE_DIR
                     ) {
                         scanDirectory(id)
                     } else {
@@ -126,6 +155,8 @@ private fun scanFolder(context: Context, treeUri: Uri): List<Song> {
                                     id
                                 )
 
+                            val artwork = readArtwork(context, fileUri)
+
                             songs.add(
                                 Song(
                                     title = name.substringBeforeLast(
@@ -133,7 +164,8 @@ private fun scanFolder(context: Context, treeUri: Uri): List<Song> {
                                         name
                                     ),
                                     artist = "Archivo local",
-                                    uri = fileUri
+                                    uri = fileUri,
+                                    artwork = artwork
                                 )
                             )
                         }
@@ -141,7 +173,7 @@ private fun scanFolder(context: Context, treeUri: Uri): List<Song> {
                 }
             }
         } catch (_: Exception) {
-            // Ignorar carpetas a las que Android no permita acceder.
+            // Ignorar carpetas sin acceso.
         }
     }
 
@@ -149,34 +181,10 @@ private fun scanFolder(context: Context, treeUri: Uri): List<Song> {
         val rootId = DocumentsContract.getTreeDocumentId(treeUri)
         scanDirectory(rootId)
     } catch (_: Exception) {
-        // La carpeta podría haber dejado de estar disponible.
+        // Carpeta no disponible.
     }
 
     return songs.sortedBy { it.title.lowercase() }
-}
-
-private fun readArtwork(context: Context, uri: Uri): Bitmap? {
-    val retriever = MediaMetadataRetriever()
-
-    return try {
-        retriever.setDataSource(context, uri)
-
-        val picture = retriever.embeddedPicture
-
-        if (picture != null) {
-            BitmapFactory.decodeByteArray(
-                picture,
-                0,
-                picture.size
-            )
-        } else {
-            null
-        }
-    } catch (e: Exception) {
-        null
-    } finally {
-        retriever.release()
-    }
 }
 
 @Composable
@@ -225,7 +233,8 @@ fun AeroWaveApp() {
             songs = found
             loading = false
 
-            if (selectedSong != null &&
+            if (
+                selectedSong != null &&
                 found.none { it.uri == selectedSong?.uri }
             ) {
                 selectedSong = null
@@ -318,6 +327,7 @@ fun AeroWaveApp() {
                     letterSpacing = 2.sp
                 )
             }
+
             Text("◉", fontSize = 32.sp, color = Color.White)
         }
 
@@ -358,7 +368,20 @@ fun AeroWaveApp() {
                         ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("♫", fontSize = 100.sp, color = Color.White)
+                    if (selectedSong?.artwork != null) {
+                        Image(
+                            bitmap = selectedSong!!.artwork!!.asImageBitmap(),
+                            contentDescription = "Carátula del álbum",
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Text(
+                            "♫",
+                            fontSize = 100.sp,
+                            color = Color.White
+                        )
+                    }
                 }
 
                 Spacer(Modifier.height(16.dp))
@@ -529,7 +552,21 @@ fun AeroWaveApp() {
                         modifier = Modifier.padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("♫", fontSize = 25.sp, color = Color.White)
+                        if (song.artwork != null) {
+                            Image(
+                                bitmap = song.artwork.asImageBitmap(),
+                                contentDescription = "Carátula",
+                                modifier = Modifier.size(52.dp),
+                                contentScale = ContentScale.Crop
+                            )
+                        } else {
+                            Text(
+                                "♫",
+                                fontSize = 25.sp,
+                                color = Color.White
+                            )
+                        }
+
                         Spacer(Modifier.width(12.dp))
 
                         Column(modifier = Modifier.weight(1f)) {
@@ -539,6 +576,7 @@ fun AeroWaveApp() {
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1
                             )
+
                             Text(
                                 song.artist,
                                 color = aqua,
@@ -548,7 +586,11 @@ fun AeroWaveApp() {
                         }
 
                         if (selectedSong == song) {
-                            Text("♪", color = Color.White, fontSize = 20.sp)
+                            Text(
+                                "♪",
+                                color = Color.White,
+                                fontSize = 20.sp
+                            )
                         }
                     }
                 }
@@ -564,5 +606,4 @@ fun AeroWaveApp() {
             color = Color.White.copy(alpha = 0.75f),
             letterSpacing = 2.sp
         )
-    }
-}
+ 
