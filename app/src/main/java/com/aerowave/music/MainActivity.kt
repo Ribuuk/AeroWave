@@ -39,7 +39,7 @@ import kotlinx.coroutines.withContext
 data class Song(
     val title: String,
     val artist: String,
-    val uri: Uri
+    val uri: Uri,
     val artwork: Bitmap? = null
 )
 
