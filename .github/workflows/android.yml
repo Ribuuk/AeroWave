@@ -25,6 +25,13 @@ jobs:
         with:
           gradle-version: 8.9
 
+            - name: Revisar manifiesto
+        run: |
+          echo "CONTENIDO DEL MANIFEST"
+          nl -ba app/src/main/AndroidManifest.xml
+          echo "CARACTERES OCULTOS"
+          sed -n '1,8l' app/src/main/AndroidManifest.xml
+
       - name: Compilar AeroWave
         run: gradle assembleDebug --stacktrace --info
 
