@@ -606,4 +606,5 @@ fun AeroWaveApp() {
             color = Color.White.copy(alpha = 0.75f),
             letterSpacing = 2.sp
         )
- 
+    }
+}
