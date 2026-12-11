@@ -155,6 +155,30 @@ private fun scanFolder(context: Context, treeUri: Uri): List<Song> {
     return songs.sortedBy { it.title.lowercase() }
 }
 
+private fun readArtwork(context: Context, uri: Uri): Bitmap? {
+    val retriever = MediaMetadataRetriever()
+
+    return try {
+        retriever.setDataSource(context, uri)
+
+        val picture = retriever.embeddedPicture
+
+        if (picture != null) {
+            BitmapFactory.decodeByteArray(
+                picture,
+                0,
+                picture.size
+            )
+        } else {
+            null
+        }
+    } catch (e: Exception) {
+        null
+    } finally {
+        retriever.release()
+    }
+}
+
 @Composable
 fun AeroWaveApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
