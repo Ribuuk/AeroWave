@@ -1,6 +1,10 @@
 
 package com.aerowave.music
-
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
 import android.content.Context
 import android.net.Uri
 import android.os.Bundle
@@ -35,6 +39,7 @@ data class Song(
     val title: String,
     val artist: String,
     val uri: Uri
+    val artwork: Bitmap? = null
 )
 
 class MainActivity : ComponentActivity() {
