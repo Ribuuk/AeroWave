@@ -78,6 +78,7 @@ fun AeroWaveApp() {
     var search by remember { mutableStateOf("") }
     var folderUri by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
+    var showLibrary by remember { mutableStateOf(false) }
 
     var currentPosition by remember {
         mutableLongStateOf(0L)
