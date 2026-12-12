@@ -12,8 +12,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -25,7 +28,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -34,6 +40,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -187,6 +194,110 @@ private fun scanFolder(context: Context, treeUri: Uri): List<Song> {
     return songs.sortedBy { it.title.lowercase() }
 }
 
+// FORMATO DE TIEMPO
+
+private fun formatTime(milliseconds: Long): String {
+    val totalSeconds = milliseconds / 1000
+    val minutes = totalSeconds / 60
+    val seconds = totalSeconds % 60
+
+    return "%d:%02d".format(minutes, seconds)
+}
+
+// BARRA DE DURACIÓN ESTILO POWERAMP
+
+@Composable
+private fun AeroWaveSeekBar(
+    currentPosition: Long,
+    duration: Long,
+    onSeek: (Long) -> Unit
+) {
+    val progress = if (duration > 0L) {
+        currentPosition.toFloat() / duration.toFloat()
+    } else {
+        0f
+    }.coerceIn(0f, 1f)
+
+    Column(
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(26.dp)
+                .pointerInput(duration) {
+                    detectTapGestures { offset ->
+                        if (duration > 0L && size.width > 0) {
+                            val fraction =
+                                (offset.x / size.width)
+                                    .coerceIn(0f, 1f)
+
+                            onSeek((fraction * duration).toLong())
+                        }
+                    }
+                }
+                .pointerInput(duration) {
+                    detectDragGestures { change, _ ->
+                        change.consume()
+
+                        if (duration > 0L && size.width > 0) {
+                            val fraction =
+                                (change.position.x / size.width)
+                                    .coerceIn(0f, 1f)
+
+                            onSeek((fraction * duration).toLong())
+                        }
+                    }
+                }
+        ) {
+            val centerY = size.height / 2f
+            val radius = 5.dp.toPx()
+            val start = radius
+            val end = size.width - radius
+            val progressEnd = start + (end - start) * progress
+
+            drawLine(
+                color = Color.White.copy(alpha = 0.35f),
+                start = Offset(start, centerY),
+                end = Offset(end, centerY),
+                strokeWidth = 3.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+
+            drawLine(
+                color = Color(0xFF073F60),
+                start = Offset(start, centerY),
+                end = Offset(progressEnd, centerY),
+                strokeWidth = 3.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+
+            drawCircle(
+                color = Color.White,
+                radius = radius,
+                center = Offset(progressEnd, centerY)
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                formatTime(currentPosition),
+                color = Color.White,
+                fontSize = 11.sp
+            )
+
+            Text(
+                formatTime(duration),
+                color = Color.White,
+                fontSize = 11.sp
+            )
+        }
+    }
+}
+
 @Composable
 fun AeroWaveApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -207,6 +318,16 @@ fun AeroWaveApp() {
     var folderUri by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
 
+    // ESTADOS DE LA BARRA DE DURACIÓN
+
+    var currentPosition by remember {
+        mutableLongStateOf(0L)
+    }
+
+    var duration by remember {
+        mutableLongStateOf(0L)
+    }
+
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) {
@@ -219,6 +340,21 @@ fun AeroWaveApp() {
         onDispose {
             player.removeListener(listener)
             player.release()
+        }
+    }
+
+    // ACTUALIZACIÓN AUTOMÁTICA DE LA BARRA
+
+    LaunchedEffect(player, isPlaying, selectedSong) {
+        while (true) {
+            currentPosition =
+                player.currentPosition.coerceAtLeast(0L)
+
+            duration = player.duration
+                .takeIf { it > 0L }
+                ?: 0L
+
+            delay(300)
         }
     }
 
@@ -258,6 +394,8 @@ fun AeroWaveApp() {
 
                 folderUri = uri.toString()
                 selectedSong = null
+                currentPosition = 0L
+                duration = 0L
                 loadSongs(uri)
             } catch (_: Exception) {
                 loading = false
@@ -292,6 +430,9 @@ fun AeroWaveApp() {
 
     fun playSong(song: Song) {
         selectedSong = song
+        currentPosition = 0L
+        duration = 0L
+
         player.setMediaItem(MediaItem.fromUri(song.uri))
         player.prepare()
         player.play()
@@ -320,6 +461,7 @@ fun AeroWaveApp() {
                     fontWeight = FontWeight.ExtraBold,
                     color = Color.White
                 )
+
                 Text(
                     "YOUR MUSIC, YOUR ATMOSPHERE",
                     fontSize = 9.sp,
@@ -328,7 +470,11 @@ fun AeroWaveApp() {
                 )
             }
 
-            Text("◉", fontSize = 32.sp, color = Color.White)
+            Text(
+                "◉",
+                fontSize = 32.sp,
+                color = Color.White
+            )
         }
 
         Spacer(Modifier.height(18.dp))
@@ -401,7 +547,20 @@ fun AeroWaveApp() {
                     maxLines = 1
                 )
 
-                Spacer(Modifier.height(18.dp))
+                // BARRA DE DURACIÓN
+
+                Spacer(Modifier.height(12.dp))
+
+                AeroWaveSeekBar(
+                    currentPosition = currentPosition,
+                    duration = duration,
+                    onSeek = { position ->
+                        player.seekTo(position)
+                        currentPosition = position
+                    }
+                )
+
+                Spacer(Modifier.height(12.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -413,7 +572,11 @@ fun AeroWaveApp() {
                         val previous = songs.getOrNull(index - 1)
                         previous?.let { playSong(it) }
                     }) {
-                        Text("|◀", fontSize = 25.sp, color = Color.White)
+                        Text(
+                            "|◀",
+                            fontSize = 25.sp,
+                            color = Color.White
+                        )
                     }
 
                     Surface(
@@ -442,9 +605,14 @@ fun AeroWaveApp() {
                         val index = songs.indexOf(selectedSong)
                         val next = songs.getOrNull(index + 1)
                             ?: songs.firstOrNull()
+
                         next?.let { playSong(it) }
                     }) {
-                        Text("▶|", fontSize = 25.sp, color = Color.White)
+                        Text(
+                            "▶|",
+                            fontSize = 25.sp,
+                            color = Color.White
+                        )
                     }
                 }
             }
@@ -569,7 +737,9 @@ fun AeroWaveApp() {
 
                         Spacer(Modifier.width(12.dp))
 
-                        Column(modifier = Modifier.weight(1f)) {
+                        Column(
+                            modifier = Modifier.weight(1f)
+                        ) {
                             Text(
                                 song.title,
                                 color = Color.White,
