@@ -194,8 +194,6 @@ private fun scanFolder(context: Context, treeUri: Uri): List<Song> {
     return songs.sortedBy { it.title.lowercase() }
 }
 
-// FORMATO DE TIEMPO
-
 private fun formatTime(milliseconds: Long): String {
     val totalSeconds = milliseconds / 1000
     val minutes = totalSeconds / 60
@@ -203,8 +201,6 @@ private fun formatTime(milliseconds: Long): String {
 
     return "%d:%02d".format(minutes, seconds)
 }
-
-// BARRA DE DURACIÓN ESTILO POWERAMP
 
 @Composable
 private fun AeroWaveSeekBar(
@@ -318,8 +314,6 @@ fun AeroWaveApp() {
     var folderUri by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
 
-    // ESTADOS DE LA BARRA DE DURACIÓN
-
     var currentPosition by remember {
         mutableLongStateOf(0L)
     }
@@ -328,10 +322,25 @@ fun AeroWaveApp() {
         mutableLongStateOf(0L)
     }
 
+    // LISTENER DE REPRODUCCIÓN Y CAMBIO DE CANCIÓN
+
     DisposableEffect(player) {
         val listener = object : Player.Listener {
+
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
+            }
+
+            override fun onMediaItemTransition(
+                mediaItem: MediaItem?,
+                reason: Int
+            ) {
+                selectedSong = songs.firstOrNull {
+                    it.uri.toString() == mediaItem?.mediaId
+                }
+
+                currentPosition = 0L
+                duration = 0L
             }
         }
 
@@ -343,7 +352,7 @@ fun AeroWaveApp() {
         }
     }
 
-    // ACTUALIZACIÓN AUTOMÁTICA DE LA BARRA
+    // ACTUALIZACIÓN DE LA BARRA
 
     LaunchedEffect(player, isPlaying, selectedSong) {
         while (true) {
@@ -428,12 +437,36 @@ fun AeroWaveApp() {
         )
     )
 
+    // CARGAR TODA LA BIBLIOTECA COMO COLA
+
     fun playSong(song: Song) {
+        val index = songs.indexOfFirst {
+            it.uri == song.uri
+        }
+
+        if (index < 0) return
+
+        val playlist = songs.map { track ->
+            MediaItem.Builder()
+                .setUri(track.uri)
+                .setMediaId(track.uri.toString())
+                .build()
+        }
+
+        player.setMediaItems(
+            playlist,
+            index,
+            0L
+        )
+
+        // REPETIR TODA LA LISTA
+
+        player.repeatMode = Player.REPEAT_MODE_ALL
+
         selectedSong = song
         currentPosition = 0L
         duration = 0L
 
-        player.setMediaItem(MediaItem.fromUri(song.uri))
         player.prepare()
         player.play()
     }
@@ -449,6 +482,7 @@ fun AeroWaveApp() {
             .background(background)
             .padding(horizontal = 18.dp, vertical = 16.dp)
     ) {
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -489,6 +523,7 @@ fun AeroWaveApp() {
                 modifier = Modifier.padding(18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+
                 Text(
                     "NOW PLAYING",
                     fontSize = 10.sp,
@@ -567,11 +602,16 @@ fun AeroWaveApp() {
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(onClick = {
-                        val index = songs.indexOf(selectedSong)
-                        val previous = songs.getOrNull(index - 1)
-                        previous?.let { playSong(it) }
-                    }) {
+
+                    TextButton(
+                        onClick = {
+                            if (player.hasPreviousMediaItem()) {
+                                player.seekToPreviousMediaItem()
+                            } else {
+                                player.seekToPreviousMediaItem()
+                            }
+                        }
+                    ) {
                         Text(
                             "|◀",
                             fontSize = 25.sp,
@@ -601,13 +641,11 @@ fun AeroWaveApp() {
                         }
                     }
 
-                    TextButton(onClick = {
-                        val index = songs.indexOf(selectedSong)
-                        val next = songs.getOrNull(index + 1)
-                            ?: songs.firstOrNull()
-
-                        next?.let { playSong(it) }
-                    }) {
+                    TextButton(
+                        onClick = {
+                            player.seekToNextMediaItem()
+                        }
+                    ) {
                         Text(
                             "▶|",
                             fontSize = 25.sp,
