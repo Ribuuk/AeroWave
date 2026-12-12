@@ -241,13 +241,18 @@ fun AeroWaveApp() {
         it.title.contains(search, ignoreCase = true) ||
         it.artist.contains(search, ignoreCase = true)
     }
-
+    
+if (showLibrary) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(background)
             .padding(horizontal = 18.dp, vertical = 16.dp)
     ) {
+        
+       TextButton(onClick = { showLibrary = false }) {
+         Text("← VOLVER AL REPRODUCTOR", color = Color.White)
+       }
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -580,5 +585,33 @@ fun AeroWaveApp() {
             color = Color.White.copy(alpha = 0.75f),
             letterSpacing = 2.sp
         )
-    }
+    }    
+} else {
+    AeroWavePlayerScreen(
+        song = selectedSong,
+        isPlaying = isPlaying,
+        currentPosition = currentPosition,
+        duration = duration,
+        onSeek = { position ->
+            player.seekTo(position)
+            currentPosition = position
+        },
+        onPlayPause = {
+            if (player.isPlaying) {
+                player.pause()
+            } else if (selectedSong != null) {
+                player.play()
+            }
+        },
+        onPrevious = {
+            player.seekToPreviousMediaItem()
+        },
+        onNext = {
+            player.seekToNextMediaItem()
+        },
+        onOpenLibrary = {
+            showLibrary = true
+        }
+    )
+}
 }
