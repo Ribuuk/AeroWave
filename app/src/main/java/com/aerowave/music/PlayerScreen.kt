@@ -5,7 +5,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.clip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -32,8 +31,6 @@ fun AeroWavePlayerScreen(
     onNext: () -> Unit,
     onOpenLibrary: () -> Unit
 ) {
-    val ocean = Color(0xFF063B59)
-
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -119,6 +116,7 @@ fun AeroWavePlayerScreen(
                     textAlign = TextAlign.Center,
                     maxLines = 1
                 )
+
                 Text(
                     song?.artist ?: "Selecciona una canción",
                     color = Color.White.copy(alpha = 0.7f),
