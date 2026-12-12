@@ -60,7 +60,7 @@ private fun formatTime(milliseconds: Long): String {
 }
 
 @Composable
-private fun AeroWaveSeekBar(
+fun AeroWaveSeekBar(
     currentPosition: Long,
     duration: Long,
     onSeek: (Long) -> Unit
